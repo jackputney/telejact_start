@@ -1,0 +1,145 @@
+// Simplified schema for SQLite development
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  hashedPassword String?
+  sex           String?   // "male", "female", "other"
+  heightCm      Int?
+  dob           DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts Account[]
+  sessions Session[]
+  profile  TrainingProfile?
+  workouts Workout[]
+  progress ProgressSample[]
+  maxes    MaxRecord[]
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model TrainingProfile {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  goal          String   // "cut", "recomp", "bulk"
+  activity      String   // "sedentary", "light", "moderate", "high", "athlete"
+  split         String   // "UPPER_LOWER", "PPL", "BRO", "FULL", "CUSTOM"
+  preferredDays Int?
+  notes         String?
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id])
+}
+
+model Exercise {
+  id           String @id @default(cuid())
+  name         String @unique
+  type         String // "COMPOUND", "ISOLATION"
+  primaryGroup String // "CHEST", "BACK", "SHOULDERS", "ARMS", "LEGS", "CORE"
+  isBodyweight Boolean @default(false)
+  instructions String?
+  entries      WorkoutEntry[]
+  maxes        MaxRecord[]
+}
+
+model Workout {
+  id          String   @id @default(cuid())
+  userId      String
+  date        DateTime @default(now())
+  title       String?
+  splitType   String?
+  totalVolume Float    @default(0)
+  avgRpe      Float?
+  entries     WorkoutEntry[]
+  user        User     @relation(fields: [userId], references: [id])
+
+  @@index([userId, date])
+}
+
+model WorkoutEntry {
+  id          String   @id @default(cuid())
+  workoutId   String
+  exerciseId  String
+  setNumber   Int
+  weightKg    Float
+  reps        Int
+  rpe         Float?
+  e1rm        Float    // per-set estimated 1RM
+  entryVolume Float    // weight*reps
+  workout     Workout  @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  exercise    Exercise @relation(fields: [exerciseId], references: [id])
+
+  @@index([workoutId])
+  @@index([exerciseId])
+}
+
+model ProgressSample {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime @default(now())
+  weightKg  Float?
+  bfPercent Float?
+  hrRest    Int?
+  notes     String?
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([userId, date])
+}
+
+model MaxRecord {
+  id         String   @id @default(cuid())
+  userId     String
+  exerciseId String
+  e1rm       Float
+  source     String   // "Epley", "Brzycki", "Test", etc.
+  date       DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id])
+  exercise   Exercise @relation(fields: [exerciseId], references: [id])
+
+  @@index([userId, exerciseId, date])
+}
